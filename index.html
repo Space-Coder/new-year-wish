@@ -154,12 +154,13 @@ h1 span{display:inline;color:#75beff}
 #foil{position:absolute;inset:0;width:100%;height:100%;border-radius:19px;touch-action:none;cursor:grab;transition:filter .2s ease}
 #foil:hover{filter:brightness(1.06)}
 .instruction{
-  margin:13px auto 0;
-  color:#bfd0e1;
-  font-size:12px;
-  line-height:1.6;
+  display:grid;
+  gap:5px;
+  margin:0 auto 16px;
   text-align:center;
 }
+.instruction strong{color:#f3f8ff;font-size:15px;line-height:1.4}
+.instruction span{color:#bfd0e1;font-size:12px;line-height:1.6}
 .replay{display:none;margin:14px auto 0;padding:10px 16px;font-size:12px}
 .replay.show{display:flex}
 .snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;opacity:.5}
@@ -212,9 +213,13 @@ h1 span{display:inline;color:#75beff}
   <div class="layout">
    <section class="intro" aria-labelledby="greetingTitle">
     <h1 id="greetingTitle">С Новым 2027 годом, <span>Интермех!</span></h1>
-    <p class="subtitle">Спасибо за этот год и за то, что создаём будущее вместе.</p>
+    <p class="subtitle">Спасибо за ваш талант, надёжность и командную работу. Пусть впереди будет больше смелых идей, сильных проектов и поводов гордиться общим результатом.</p>
    </section>
    <section class="reveal-area" aria-label="Новогоднее пожелание">
+    <div class="instruction" id="instruction" aria-live="polite">
+     <strong>Ваше новогоднее пожелание готово!</strong>
+     <span>Сотрите защитный слой, чтобы его увидеть</span>
+    </div>
     <div class="scratch-frame"><div class="scratch-inner" id="scratchInner">
      <div class="wish">
       <div class="wish-label">Ваше новогоднее пожелание</div>
@@ -223,7 +228,6 @@ h1 span{display:inline;color:#75beff}
      </div>
      <canvas id="foil" aria-label="Сотрите защитный слой, чтобы увидеть пожелание"></canvas>
     </div></div>
-    <div class="instruction" id="instruction" aria-live="polite">Проведите пальцем или мышью, чтобы открыть пожелание</div>
     <button class="replay" id="replay" type="button">Скрыть пожелание снова</button>
    </section>
   </div>
@@ -240,6 +244,7 @@ h1 span{display:inline;color:#75beff}
  const canvas=document.getElementById('foil'),ctx=canvas.getContext('2d',{willReadFrequently:true});
  const inner=document.getElementById('scratchInner'),card=document.getElementById('card');
  const instruction=document.getElementById('instruction'),replay=document.getElementById('replay');
+ let spotifyController=null,spotifyStarted=false,lastSpotifyAttempt=0;
  let drawing=false,revealed=false,lastCheck=0,lastPoint=null,particles=[],raf=0;
  const param=new URLSearchParams(location.search).get('wish');
  if(param)document.getElementById('wishText').textContent=param;
@@ -278,18 +283,23 @@ h1 span{display:inline;color:#75beff}
  canvas.addEventListener('pointerdown',e=>{if(revealed)return;drawing=true;lastPoint=null;canvas.setPointerCapture(e.pointerId);canvas.parentElement.parentElement.classList.add('is-scratching');erase(e)});
  canvas.addEventListener('pointermove',erase);
  for(const n of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(n,()=>{drawing=false;lastPoint=null;canvas.parentElement.parentElement.classList.remove('is-scratching')});
- replay.addEventListener('click',()=>{revealed=false;card.classList.remove('revealed');canvas.style.pointerEvents='auto';instruction.textContent='Проведите пальцем или мышью, чтобы открыть пожелание';replay.classList.remove('show');resize()});
+ replay.addEventListener('click',()=>{revealed=false;card.classList.remove('revealed');canvas.style.pointerEvents='auto';instruction.innerHTML='<strong>Ваше новогоднее пожелание готово!</strong><span>Сотрите защитный слой, чтобы его увидеть</span>';replay.classList.remove('show');resize()});
  function makeSnow(){const box=document.getElementById('snow');for(let i=0;i<30;i++){const f=document.createElement('span');f.className='flake';f.textContent=i%4?'·':'❄';f.style.left=Math.random()*100+'%';f.style.fontSize=(8+Math.random()*10)+'px';f.style.animationDuration=(10+Math.random()*14)+'s';f.style.animationDelay=(-Math.random()*20)+'s';f.style.setProperty('--drift',(Math.random()*80-40)+'px');box.appendChild(f)}}
  const conf=document.getElementById('confetti'),cc=conf.getContext('2d');let cw,ch,dpr=1;
  function confResize(){dpr=Math.min(devicePixelRatio||1,2);cw=conf.width=Math.round(innerWidth*dpr);ch=conf.height=Math.round(innerHeight*dpr);conf.style.width=innerWidth+'px';conf.style.height=innerHeight+'px';cc.setTransform(dpr,0,0,dpr,0,0)}
  function burst(){confResize();particles=Array.from({length:115},()=>({x:innerWidth/2+(Math.random()-.5)*90,y:innerHeight*.42,vx:(Math.random()-.5)*6,vy:-2-Math.random()*8,g:.13,size:2+Math.random()*4,rot:Math.random()*6,vr:(Math.random()-.5)*.16,life:100+Math.random()*55,hue:[204,211,42][Math.floor(Math.random()*3)]}));cancelAnimationFrame(raf);animate()}
  function animate(){cc.clearRect(0,0,innerWidth,innerHeight);particles=particles.filter(p=>p.life-->0&&p.y<innerHeight+20);for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.rot+=p.vr;cc.save();cc.translate(p.x,p.y);cc.rotate(p.rot);cc.fillStyle=`hsl(${p.hue},65%,${p.hue===42?70:68}%)`;cc.fillRect(-p.size/2,-p.size/2,p.size,p.size*1.6);cc.restore()}if(particles.length)raf=requestAnimationFrame(animate);else cc.clearRect(0,0,innerWidth,innerHeight)}
+ function startSpotifyFromGesture(){const now=performance.now();if(spotifyController&&!spotifyStarted&&now-lastSpotifyAttempt>1000){lastSpotifyAttempt=now;spotifyController.play()}}
+ addEventListener('pointerdown',startSpotifyFromGesture);
+ addEventListener('keydown',startSpotifyFromGesture);
  window.onSpotifyIframeApiReady=IFrameAPI=>{
   const background=document.getElementById('spotifyBackground');
   const host=document.getElementById('spotifyMount');
-  IFrameAPI.createController(host,{uri:'spotify:playlist:37i9dQZF1DX6R7QUWePReA',width:800,height:352},controller=>{
+  IFrameAPI.createController(host,{url:'https://open.spotify.com/embed/playlist/37i9dQZF1DX6R7QUWePReA?autoplay=1',width:800,height:352},controller=>{
    const frame=background.querySelector('iframe');
    if(frame)frame.allow='autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture';
+   spotifyController=controller;
+   controller.addListener('playback_started',()=>{spotifyStarted=true});
    controller.addListener('ready',()=>controller.play());
   });
  };
