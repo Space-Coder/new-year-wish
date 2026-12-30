@@ -239,6 +239,7 @@ h1 span{display:inline;color:#75beff}
   <div class="spotify-player" id="spotifyBackground"><div id="spotifyMount"></div></div>
  </section>
 </main>
+<script src="./wishes.js"></script>
 <script>
 (()=>{
  const canvas=document.getElementById('foil'),ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -246,8 +247,14 @@ h1 span{display:inline;color:#75beff}
  const instruction=document.getElementById('instruction'),replay=document.getElementById('replay');
  let spotifyController=null,spotifyStarted=false,lastSpotifyAttempt=0;
  let drawing=false,revealed=false,lastCheck=0,lastPoint=null,particles=[],raf=0;
+ const wishes=window.intermechNewYearWishes;
+ if(!Array.isArray(wishes)||wishes.length===0)throw new Error('Новогодние пожелания не загружены');
+ const storageKey='intermech-new-year-wish-2027-v1';
  const param=new URLSearchParams(location.search).get('wish');
- if(param)document.getElementById('wishText').textContent=param;
+ const savedWish=localStorage.getItem(storageKey);
+ const wish=param||savedWish||wishes[Math.floor(Math.random()*wishes.length)];
+ if(param||!savedWish)localStorage.setItem(storageKey,wish);
+ document.getElementById('wishText').textContent=wish;
  function paintFoil(w,h){
  ctx.globalCompositeOperation='source-over';
  const g=ctx.createLinearGradient(0,0,w,h);
